@@ -18,6 +18,10 @@ body{background:var(--bg);color:var(--ink);font:700 18px ui-rounded,"Arial Round
 button{font:inherit;border:0;cursor:pointer;touch-action:manipulation}
 .screen{height:100%;display:flex;flex-direction:column;padding:10px;gap:10px}
 [hidden]{display:none!important}
+#lang{display:flex;justify-content:center;gap:10px}
+#lang button{width:68px;height:44px;border-radius:22px;background:#fff;color:#24324a}
+#lang button[aria-pressed=true]{background:#24324a;color:#fff;box-shadow:0 0 0 3px #fff}
+#stage{touch-action:none}
 h1{text-align:center;font-size:30px}
 h2{font-size:22px;margin:8px 4px}
 #list{overflow-y:auto;touch-action:pan-y}
@@ -39,13 +43,18 @@ header svg{width:58%;height:58%;fill:none;stroke:#24324a;stroke-width:2.5}
 @keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(360deg);opacity:0}}
 @media(orientation:landscape){#play{display:grid;grid-template-columns:1fr 180px;grid-template-rows:auto 1fr}#play header{grid-column:1/-1}#play header button{height:52px;width:52px}#colors{grid-template-columns:1fr 1fr;align-content:center}#colors button{width:min(100%,12vh)}}
 @media(prefers-reduced-motion:reduce){.star{display:none}}
+#stage{--ref:clamp(68px,22vw,104px)}
+#art{padding-top:var(--ref)}
+#ref{position:absolute;left:8px;top:8px;width:var(--ref);height:var(--ref);padding:3px;background:#fff;border:4px solid #ffb300;border-radius:18px;z-index:2}
+#ref.big{width:min(75vw,55vh);height:min(75vw,55vh);left:50%;top:50%;transform:translate(-50%,-50%)}
+@media(orientation:landscape){#stage{--ref:clamp(60px,18vh,100px)}#art{padding:0 0 0 var(--ref)}}
 </style>
 </head>
 <body>
-<main id="home" class="screen"><h1>Ayo mewarnai!</h1><small style="text-align:center">Versi 4</small><div id="list"></div></main>
+<main id="home" class="screen"><h1 id="title">Ayo mewarnai!</h1><div id="lang"><button data-l="id">ID</button><button data-l="en">EN</button></div><small id="ver" style="text-align:center">Versi 6</small><div id="list"></div></main>
 <main id="play" class="screen" hidden>
 <header><button id="back" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/></svg></button><span id="name"></span><button id="reset" aria-label="Ulangi"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M19 2v5h-5"/></svg></button></header>
-<div id="stage"><div id="art" style="height:100%"></div><button id="next" aria-label="Gambar berikutnya" hidden>▶</button></div>
+<div id="stage"><button id="ref" aria-label="Contoh warna"></button><div id="art" style="height:100%"></div><button id="next" aria-label="Gambar berikutnya" hidden>▶</button></div>
 <div id="colors"></div>
 </main>
 <script>
@@ -105,41 +114,68 @@ const items={Buah:[
 ['Uranus',E(100,100,28,96)+C(100,100,64)+R('M100 4A28 96 0 0 1 100 196V180A13 80 0 0 0 100 20Z')],
 ['Neptunus',C(100,100,88)+H(55,75)+R('M25 130Q60 112 100 130T175 130Q165 155 150 165Q120 148 95 160T40 158Z')+E(70,103,22,13)]
 ]};
+const CODE={m:'#f0353f',o:'#ff8c1a',k:'#ffd91f',h:'#35b44a',b:'#2586e8',u:'#8e4ec6',p:'#ff79b4',c:'#8b5a2b',x:'#33333d',a:'#a7adb8',w:'#fff'};
+// Warna contoh: satu huruf per bagian, urut sesuai gambar; w = tetap putih
+const REF={Apel:'cmh',Pisang:'kkc',Jeruk:'och',Semangka:'hm',Anggur:'chuuuuuu',Stroberi:'mh',Bola:'mkb',Rumah:'ckmcbb',Mobil:'mbbaa',Balon:'mkb',Payung:'cmk',Cangkir:'abbc',Pelangi:'mkhbww',Bunga:'hhhpppppk','Kue ulang tahun':'ackpbobobo','Bunga lili':'hhppppppk',Ikan:'mmok',Kucing:'oookp',Kelinci:'aaawp','Kura-kura':'hhhhck','Kupu-kupu':'uuppcc','Anak ayam':'kkoo',Beruang:'ccppckx',Panda:'xxwxxx',Unicorn:'uwkwpp',Angsa:'wwoa',Singa:'coookc','Lady bug':'xmmxxxx',Paus:'bba','Lumba-lumba':'bbb',Gajah:'aaaaww',Kodok:'hhhkhh',Rusa:'ccooox',Kancil:'ccccccpc',Roket:'ommamb',Matahari:'ok',Venus:'koo','Planet Bumi':'bhhh','Planet Mars':'mwccc',Yupiter:'kocom',Saturnus:'oko',Uranus:'aba',Neptunus:'buux'};
 const colors=[['Merah','#f0353f'],['Oranye','#ff8c1a'],['Kuning','#ffd91f'],['Hijau','#35b44a'],['Biru','#2586e8'],['Ungu','#8e4ec6'],['Merah muda','#ff79b4'],['Cokelat','#8b5a2b'],['Hitam','#33333d'],['Abu-abu','#a7adb8']];
 const all=Object.values(items).flat(),$=id=>document.getElementById(id);
 const svg=i=>`<svg viewBox="0 0 200 200" fill="#fff">${all[i][1]}</svg>`;
 const saved=[];let cur=0,color=colors[0][1],done=false,ac;
-function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='id-ID';u.rate=.85;u.pitch=1.2;speechSynthesis.speak(u)}catch(e){}}
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang==='en'?'en-US':'id-ID';u.rate=.85;u.pitch=1.2;speechSynthesis.speak(u)}catch(e){}}
 function beep(f,when=0){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.25)}catch(e){}}
 const parts=()=>[...$('art').querySelectorAll('.r')];
+const EN={Buah:'Fruits',Benda:'Things',Hewan:'Animals',Angkasa:'Space',Apel:'Apple',Pisang:'Banana',Jeruk:'Orange',Semangka:'Watermelon',Anggur:'Grapes',Stroberi:'Strawberry',Bola:'Ball',Rumah:'House',Mobil:'Car',Balon:'Balloons',Payung:'Umbrella',Cangkir:'Cup',Pelangi:'Rainbow',Bunga:'Flower','Kue ulang tahun':'Birthday cake','Bunga lili':'Lily',Ikan:'Fish',Kucing:'Cat',Kelinci:'Rabbit','Kura-kura':'Turtle','Kupu-kupu':'Butterfly','Anak ayam':'Chick',Beruang:'Bear',Angsa:'Swan',Singa:'Lion','Lady bug':'Ladybug',Paus:'Whale','Lumba-lumba':'Dolphin',Gajah:'Elephant',Kodok:'Frog',Rusa:'Deer',Kancil:'Mouse deer',Roket:'Rocket',Matahari:'Sun','Planet Bumi':'Earth','Planet Mars':'Mars',Yupiter:'Jupiter',Saturnus:'Saturn',Neptunus:'Neptune',Merah:'Red',Oranye:'Orange',Kuning:'Yellow',Hijau:'Green',Biru:'Blue',Ungu:'Purple','Merah muda':'Pink',Cokelat:'Brown',Hitam:'Black','Abu-abu':'Gray'};
+let lang='id';try{if(localStorage.getItem('lang')==='en')lang='en'}catch(e){}
+const t=s=>lang==='en'&&EN[s]||s;
+function setLang(l){
+ lang=l;try{localStorage.setItem('lang',l)}catch(e){}
+ const en=l==='en';document.documentElement.lang=l;
+ $('title').textContent=en?'Let’s color!':'Ayo mewarnai!';$('ver').textContent=(en?'Version':'Versi')+' 6';
+ $('back').setAttribute('aria-label',en?'Back':'Kembali');$('reset').setAttribute('aria-label',en?'Start again':'Ulangi');$('next').setAttribute('aria-label',en?'Next picture':'Gambar berikutnya');
+ [...$('colors').children].forEach((b,i)=>b.setAttribute('aria-label',t(colors[i][0])));
+ document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));
+ home();
+}
+function go(d){open((cur+d+all.length)%all.length);$('art').animate([{transform:`translateX(${d*80}px)`,opacity:0},{transform:'none',opacity:1}],220)}
 let pos=0;
 function home(){
  $('play').hidden=true;$('home').hidden=false;let n=0;
- $('list').innerHTML=Object.entries(items).map(([k,v])=>`<h2>${k}</h2><div class="grid">${v.map(x=>{const i=n++;return`<button data-i="${i}" aria-label="${x[0]}">${svg(i)}</button>`}).join('')}</div>`).join('');
+ $('list').innerHTML=Object.entries(items).map(([k,v])=>`<h2>${t(k)}</h2><div class="grid">${v.map(x=>{const i=n++;return`<button data-i="${i}" aria-label="${t(x[0])}">${svg(i)}</button>`}).join('')}</div>`).join('');
  $('list').scrollTop=pos;
  document.querySelectorAll('[data-i]').forEach(b=>{const i=+b.dataset.i;b.querySelectorAll('.r').forEach((p,j)=>saved[i]?.[j]&&p.setAttribute('fill',saved[i][j]));b.onclick=()=>open(i)});
 }
 function open(i){
  if(!$('home').hidden)pos=$('list').scrollTop;
  cur=i;done=false;$('home').hidden=true;$('play').hidden=false;$('next').hidden=true;
- $('name').textContent=all[i][0];$('art').innerHTML=svg(i);
- parts().forEach((p,j)=>saved[i]?.[j]&&p.setAttribute('fill',saved[i][j]));say(all[i][0]);
+ $('name').textContent=t(all[i][0]);$('art').innerHTML=svg(i);
+ parts().forEach((p,j)=>saved[i]?.[j]&&p.setAttribute('fill',saved[i][j]));$('ref').className='';$('ref').innerHTML=svg(i);
+ $('ref').querySelectorAll('.r').forEach((p,j)=>p.setAttribute('fill',CODE[REF[all[i][0]][j]]));
+ say(t(all[i][0]));
 }
-$('art').addEventListener('pointerdown',e=>{
- const p=e.target.closest('.r');if(!p)return;
+const down=new Map();
+$('stage').addEventListener('pointerdown',e=>{if(!e.target.closest('#next,#ref'))down.set(e.pointerId,{x:e.clientX,y:e.clientY,p:e.target.closest('.r')})});
+addEventListener('pointercancel',e=>down.delete(e.pointerId));
+addEventListener('pointerup',e=>{
+ const s=down.get(e.pointerId);if(!s)return;down.delete(e.pointerId);
+ const dx=e.clientX-s.x,dy=e.clientY-s.y;
+ if(Math.abs(dx)>70&&Math.abs(dx)>1.5*Math.abs(dy))return go(dx<0?1:-1);
+ const p=s.p;if(!p||!p.isConnected)return;
  p.setAttribute('fill',color);beep(500+Math.random()*300);
  saved[cur]=parts().map(x=>x.getAttribute('fill'));
- if(!done&&saved[cur].every(Boolean))win();
+ if(!done&&saved[cur].every((c,j)=>c||REF[all[cur][0]][j]==='w'))win();
 });
 function win(){
- done=true;$('next').hidden=false;[523,659,784,1047].forEach((f,i)=>beep(f,i*.15));say('Hore! Pintar sekali!');
+ done=true;$('next').hidden=false;[523,659,784,1047].forEach((f,i)=>beep(f,i*.15));say(lang==='en'?'Yay! Great job!':'Hore! Pintar sekali!');
  for(let i=0;i<18;i++){const s=document.createElement('span');s.className='star';s.textContent=['⭐','🎉','🌟'][i%3];s.style.left='45%';s.style.top='45%';s.style.setProperty('--x',(Math.random()-.5)*90+'vw');s.style.setProperty('--y',(Math.random()-.5)*90+'vh');document.body.append(s);setTimeout(()=>s.remove(),1700)}
 }
-$('colors').append(...colors.map(([n,c],i)=>{const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label',n);if(!i)b.className='on';b.onclick=()=>{color=c;document.querySelector('.on').classList.remove('on');b.className='on';say(n)};return b}));
-$('back').onclick=home;$('next').onclick=()=>open((cur+1)%all.length);
+$('colors').append(...colors.map(([n,c],i)=>{const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label',n);if(!i)b.className='on';b.onclick=()=>{color=c;document.querySelector('.on').classList.remove('on');b.className='on';say(t(n))};return b}));
+$('back').onclick=home;$('ref').onclick=()=>$('ref').classList.toggle('big');
+$('ref').setAttribute('aria-label','Contoh warna / Color example');
+$('next').onclick=()=>go(1);
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{setLang(b.dataset.l);say(b.dataset.l==='en'?'English':'Bahasa Indonesia')});
 $('reset').onclick=()=>{delete saved[cur];open(cur)};
 document.addEventListener('contextmenu',e=>e.preventDefault());
-home();
+setLang(lang);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
